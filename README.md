@@ -1,6 +1,6 @@
 # Tactical Strike Online
 
-FPS 3D original para navegador, versão 0.1. Protótipo contra bots, sem multiplayer nesta etapa.
+FPS 3D original para navegador, versão 0.2 Arsenal. Protótipo contra bots, sem multiplayer nesta etapa.
 
 ## Jogar
 
@@ -17,6 +17,14 @@ Após habilitar GitHub Pages, acesse https://brunoartur03-cyber.github.io/tactic
 
 Elimine os bots para avançar à próxima rodada. Vida e munição são restauradas entre rodadas. Escolha Recruta, Operador ou Veterano.
 
+## Arsenal e economia
+
+- Saldo inicial: 800 CR; abate: 200 CR; vitória: 1000 + 150 × rodada concluída.
+- Viper P9 grátis, Vector S 650 CR, Sentinel R 1350 CR, Titan H 2200 CR.
+- Escudo: 350 CR por reposição a 50 pontos.
+- Loja inicial e entre rodadas; armas adquiridas permanecem disponíveis durante a partida.
+- Modelos procedurais de personagens, armas, texturas e detalhes arquitetônicos.
+
 ## Publicação
 
 Em Settings > Pages, selecione Deploy from a branch, branch main, diretório /(root) e Save.
@@ -27,6 +35,6 @@ Sirva o diretório com um servidor HTTP, por exemplo `python -m http.server 8000
 
 ## Limitações
 
-Código, conectividade do mapa e pontos de spawn verificados estaticamente. Teste de jogabilidade real pendente. Modelos geométricos originais. Não há ativos de Counter-Strike, servidor multiplayer, contas, persistência ou suporte touch nesta versão.
+Código, conectividade do mapa e pontos de spawn verificados estaticamente. Testes de navegador da versão 0.1 aprovados; v0.2 em validação. Modelos geométricos originais. Não há ativos de Counter-Strike, servidor multiplayer, contas, persistência ou suporte touch nesta versão.
 
 Motor gráfico: [Three.js](https://threejs.org/) (MIT).
