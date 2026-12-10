@@ -16,3 +16,5 @@ No Valve game assets are used. Three.js: MIT.
 
 - v0.4 first-person integrated rigs: gloved hands by bumstrum (DJMaesen), [FPS Arms](https://sketchfab.com/3d-models/fps-arms-9452ce4cddde4110a4fd73e555a8e412), CC BY 4.0; weapons credited above. Combined/rigged/texture-baked by upstream cktang88/3d-fps, scaled and positioned for Tactical Strike. Original upstream attribution: https://github.com/cktang88/3d-fps/blob/130ac2a5c856401ec36e7d35afcfefe40c5801f4/README.md
 - Additional industrial props (exterior_aircon_unit, utility_box_01, security_light): [Poly Haven](https://polyhaven.com/), CC0, via upstream; scaled and placed in map.
+
+- v0.6 additional weapon models and integrated first-person rigs: M1911 by egorbelous; SCAR-L by Hitansh_3DArtist; M24 by Naudaff3D; VSS by ArmsMuseum (CC0); M870 by tris09 and ccransh; AK-47 and animation/rig authors as credited in the pinned [upstream attribution list](https://github.com/cktang88/3d-fps/blob/130ac2a5c856401ec36e7d35afcfefe40c5801f4/README.md). All attribution and modifications are documented there; Tactical Strike scales and positions the models and uses them in its own browser game.
