@@ -13,3 +13,6 @@ Assets streamed from [cktang88/3d-fps](https://github.com/cktang88/3d-fps/tree/1
 No Valve game assets are used. Three.js: MIT.
 
 - Tactical operator body (v0.3.2): [Military tactical suit (LowPolyGameReady)](https://sketchfab.com/3d-models/military-tactical-suit-lowpolygameready-ef698ce36b1545a78ce592dd3db4c7ed) by DanlyVostok (1799danly), CC BY 4.0. Upstream GLB with merged meshes and WebP textures; retargeted animations, rescaled, floating headset removed in this project.
+
+- v0.4 first-person integrated rigs: gloved hands by bumstrum (DJMaesen), [FPS Arms](https://sketchfab.com/3d-models/fps-arms-9452ce4cddde4110a4fd73e555a8e412), CC BY 4.0; weapons credited above. Combined/rigged/texture-baked by upstream cktang88/3d-fps, scaled and positioned for Tactical Strike. Original upstream attribution: https://github.com/cktang88/3d-fps/blob/130ac2a5c856401ec36e7d35afcfefe40c5801f4/README.md
+- Additional industrial props (exterior_aircon_unit, utility_box_01, security_light): [Poly Haven](https://polyhaven.com/), CC0, via upstream; scaled and placed in map.
