@@ -11,3 +11,5 @@ Assets streamed from [cktang88/3d-fps](https://github.com/cktang88/3d-fps/tree/1
 - Concrete034, Concrete047A, Metal046B: [ambientCG](https://ambientcg.com/), CC0. concrete_floor: [Poly Haven](https://polyhaven.com/), CC0. Re-encoded upstream to WebP; texture repeats adjusted here.
 
 No Valve game assets are used. Three.js: MIT.
+
+- Tactical operator body (v0.3.2): [Military tactical suit (LowPolyGameReady)](https://sketchfab.com/3d-models/military-tactical-suit-lowpolygameready-ef698ce36b1545a78ce592dd3db4c7ed) by DanlyVostok (1799danly), CC BY 4.0. Upstream GLB with merged meshes and WebP textures; retargeted animations, rescaled, floating headset removed in this project.
