@@ -1,0 +1,54 @@
+name: Cloud multiplayer validation
+on:
+  push:
+    branches: [cloud-multiplayer-tests]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --omit=dev
+      - name: Local integration test on cloud runner
+        run: npm test
+      - name: Public Render service - two independent clients
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const base='https://tactical-strike-online-xifk.onrender.com';
+          const res=await fetch(base+'/health',{signal:AbortSignal.timeout(90000)});
+          assert.equal(res.status,200);assert.equal((await res.json()).ok,true);
+          console.log('PASS public HTTPS health');
+          function client(){const ws=new WebSocket(base.replace('https','wss')+'/ws'),q=[];
+            ws.addEventListener('message',e=>q.push(JSON.parse(e.data)));
+            return {ws,send:m=>ws.send(JSON.stringify(m)),wait:async(pred,ms=25000)=>{const end=Date.now()+ms;while(Date.now()<end){const i=q.findIndex(pred);if(i>=0)return q.splice(i,1)[0];await new Promise(r=>setTimeout(r,30));}throw Error('Timeout, recent: '+JSON.stringify(q.slice(-2)).slice(0,800));}};}
+          const a=client(),b=client();
+          try{
+            const ah=await a.wait(m=>m.type==='hello'),bh=await b.wait(m=>m.type==='hello');assert.notEqual(ah.id,bh.id);
+            a.send({type:'create',name:'CI Azul',room:'Validação privada temporária',size:5,public:false,fill:true,ally:0,enemy:4,wins:3});
+            const l=await a.wait(m=>m.type==='lobby');assert.equal(l.config.ally,0);assert.equal(l.config.enemy,4);
+            b.send({type:'list'});assert.ok(!(await b.wait(m=>m.type==='rooms')).rooms.some(r=>r.code===l.code));
+            b.send({type:'join',name:'CI Vermelho',code:l.code});
+            const joined=await b.wait(m=>m.type==='lobby');assert.equal(joined.members.length,2);
+            assert.deepEqual(joined.members.map(p=>p.team),[0,1]);
+            b.send({type:'start'});assert.match((await b.wait(m=>m.type==='error')).message,/anfitrião/);
+            a.send({type:'ready'});b.send({type:'ready'});await a.wait(m=>m.type==='lobby'&&m.members.every(p=>p.ready));
+            a.send({type:'start'});const first=await a.wait(m=>m.type==='state'&&m.phase==='buy');
+            assert.equal(first.players.length,10);assert.equal(first.players.filter(p=>p.bot).length,8);
+            assert.equal((await b.wait(m=>m.type==='state'&&m.phase==='buy')).round,first.round);
+            a.send({type:'buy',id:'smg'});const bought=await a.wait(m=>m.type==='state'&&m.players.find(p=>p.id===ah.id)?.slots[0]?.id==='smg');
+            assert.equal(bought.players.find(p=>p.id===ah.id).cash,150);
+            console.log('PASS private room, invite, host, teams, 8 bots, difficulty and purchase');
+            await a.wait(m=>m.type==='state'&&m.phase==='play',25000);
+            for(let i=0;i<16;i++){a.send({type:'input',f:1,s:0,yaw:Math.PI,pitch:0});await new Promise(r=>setTimeout(r,70));}
+            const moved=await b.wait(m=>m.type==='state'&&m.phase==='play'&&m.players.find(p=>p.id===ah.id)?.z>7);
+            assert.ok(moved.players.find(p=>p.id===ah.id).z>7);
+            console.log('PASS public WSS and movement replicated to second client');
+          }finally{a.ws.close();b.ws.close();}
+          JS
