@@ -1,6 +1,6 @@
 {
   "name": "tactical-strike-online",
-  "version": "0.8.5-beta",
+  "version": "0.8.6-beta",
   "private": true,
   "type": "module",
   "engines": {
