@@ -1,0 +1,82 @@
+name: HUD v0.8.4 validation
+on:
+  push:
+    branches: [cloud-multiplayer-tests]
+    paths: ['.github/workflows/hud-084.yml','index.html','server/index.mjs']
+permissions:
+  contents: read
+jobs:
+  hud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Test HUD and utility in isolated server
+        run: |
+          PORT=3000 npm start > hud-server.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/health && break; sleep 1; done
+          mkdir -p hud-results
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const base='http://127.0.0.1:3000';
+          const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+          try{
+            const context=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:1});
+            await context.addInitScript(()=>localStorage.setItem('tso-quality-v081','low'));
+            const p=await context.newPage(),errors=[];
+            p.on('pageerror',e=>errors.push(e.message));
+            await p.goto(base,{waitUntil:'domcontentloaded'});
+            await p.waitForFunction(()=>!document.querySelector('#trainingOpen').disabled,{},{timeout:90000});
+            assert.equal(await p.locator('#booterror').textContent(),'');
+            await p.locator('#settingsOpen').tap();
+            await p.locator('#mobileSettings summary').tap();
+            await p.selectOption('#hudProfile','competitive');
+            assert.equal(await p.locator('#hudEditor [data-control="tfireLeft"] svg').count(),1);
+            await p.selectOption('#hudSelected','tinspect');
+            await p.locator('#hudVisible').uncheck();
+            await p.selectOption('#hudSelected','tfire');
+            assert.ok(await p.locator('#hudVisible').isDisabled());
+            await p.locator('#hudScale').evaluate(e=>{e.value='125';e.dispatchEvent(new Event('input',{bubbles:true}));});
+            const target=p.locator('#hudEditor [data-control="tfire"]');
+            await target.scrollIntoViewIfNeeded();
+            const before=await target.boundingBox(),editor=await p.locator('#hudEditor').boundingBox();
+            await p.mouse.move(before.x+before.width/2,before.y+before.height/2);
+            await p.mouse.down();await p.mouse.move(editor.x+editor.width*.65,editor.y+editor.height*.53,{steps:7});await p.mouse.up();
+            const prefs=await p.evaluate(()=>JSON.parse(localStorage.getItem('tso-display-v083')));
+            assert.equal(prefs.hud.tinspect.visible,false);assert.equal(prefs.hud.tfire.scale,125);
+            assert.ok(Math.abs(prefs.hud.tfire.x-65)<5);assert.equal(prefs.hud.tfireLeft.visible,true);
+            await p.screenshot({path:'hud-results/editor.png'});
+            await p.locator('#hudDone').tap();
+            await p.locator('#trainingOpen').tap();await p.locator('#next').tap();await p.locator('#touch.active').waitFor();
+            assert.ok(await p.locator('#tfire svg').isVisible());assert.ok(await p.locator('#tfireLeft').isVisible());assert.equal(await p.locator('#tinspect').isVisible(),false);
+            assert.ok(await p.locator('#tgrenade').isVisible());assert.equal(await p.locator('#grenadeBadge').textContent(),'∞');
+            await p.locator('#tgrenade').tap();await p.locator('#tfireLeft').tap();
+            await p.locator('#tpause').tap();await p.locator('#pauseHud').tap();
+            assert.ok(await p.locator('#mobileSettings').evaluate(el=>el.open));
+            await p.locator('#hudDone').tap();await p.locator('#start').tap();
+            await p.screenshot({path:'hud-results/mobile-game.png'});
+            assert.deepEqual(errors,[]);console.log('PASS mobile HUD icons, drag, size, hide, dual fire, training grenade and pause editor');
+          }finally{await browser.close();}
+          function client(){const ws=new WebSocket(base.replace('http','ws')+'/ws'),q=[];ws.addEventListener('message',e=>q.push(JSON.parse(e.data)));return{ws,send:m=>ws.send(JSON.stringify(m)),wait:async(pred,ms=25000)=>{const end=Date.now()+ms;while(Date.now()<end){const i=q.findIndex(pred);if(i>=0)return q.splice(i,1)[0];await new Promise(r=>setTimeout(r,25))}throw Error('timeout '+JSON.stringify(q.slice(-1)).slice(0,600));}}}
+          const a=client(),b=client();
+          try{const ah=await a.wait(m=>m.type==='hello');await b.wait(m=>m.type==='hello');assert.equal(ah.version,'0.8.4-beta');
+            a.send({type:'create',room:'HUD private',size:1,public:false,fill:false});const l=await a.wait(m=>m.type==='lobby');b.send({type:'join',code:l.code});await b.wait(m=>m.type==='lobby'&&m.members.length===2);a.send({type:'ready'});b.send({type:'ready'});await a.wait(m=>m.type==='lobby'&&m.members.every(p=>p.ready));a.send({type:'start'});
+            await a.wait(m=>m.type==='state'&&m.phase==='buy');a.send({type:'utility'});await a.wait(m=>m.type==='state'&&m.players.find(p=>p.id===ah.id)?.grenades===1);
+            await a.wait(m=>m.type==='state'&&m.phase==='play');a.send({type:'utility'});a.send({type:'utility'});const g=await b.wait(m=>m.type==='utility');assert.equal(g.owner,ah.id);await a.wait(m=>m.type==='state'&&m.players.find(p=>p.id===ah.id)?.grenades===0);await b.wait(m=>m.type==='utility_burst'&&m.id===g.id);console.log('PASS authoritative grenade inventory, phase restriction and replicated effects');
+          }finally{a.ws.close();b.ws.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hud-validation
+          path: |
+            hud-results/
+            hud-server.log
+          retention-days: 14
