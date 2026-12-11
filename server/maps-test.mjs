@@ -11,5 +11,5 @@ assert.equal((await a.wait(m=>m.type==='state'&&m.phase==='buy')).map,'maintenan
 // First move east at z=6, then south to x~14. Terminal has a wall at (3,3), maintenance doesn't.
 for(let i=0;i<24;i++){for(const p of [a,c])p.send({type:'input',f:0,s:-1,yaw:Math.PI,pitch:0});await new Promise(r=>setTimeout(r,55));}
 for(let i=0;i<36;i++){for(const p of [a,c])p.send({type:'input',f:1,s:0,yaw:Math.PI,pitch:0});await new Promise(r=>setTimeout(r,55));}
-const ma=await a.wait(m=>m.type==='state'&&m.players.find(p=>p.id===ah.id)?.z>15);assert.equal(ma.map,'maintenance');const tb=await c.wait(m=>m.type==='state'&&m.players.find(p=>p.id===ch.id)?.x>12&&m.players.find(p=>p.id===ch.id)?.z>10);assert.ok(tb.players.find(p=>p.id===ch.id).z<12);console.log('PASS: maps, mismatch redirect, public metadata, repeated join and isolated wall collision');
+const ma=await a.wait(m=>m.type==='state'&&m.players.find(p=>p.id===ah.id)?.z>15);assert.equal(ma.map,'maintenance');const tb=await c.wait(m=>m.type==='state'&&m.serverTime>=ma.serverTime&&m.players.find(p=>p.id===ch.id)?.x>12&&m.players.find(p=>p.id===ch.id)?.z>10);assert.ok(tb.players.find(p=>p.id===ch.id).z<12);console.log('PASS: maps, mismatch redirect, public metadata, repeated join and isolated wall collision');
 }finally{for(const p of cs)p.ws.close();proc.kill();}});
