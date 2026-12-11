@@ -16,7 +16,7 @@ a.send({type:'create',name:'Azul A',room:'CI rodada isolada',size:2,public:true,
 for(const [x,name] of [[b,'Vermelho B'],[c,'Azul C'],[d,'Vermelho D']]){x.send({type:'join',name,code:l.code});await until(()=>x.lobby?.members.some(p=>p.id===x.id));}
 await until(()=>a.lobby.members.length===4);for(const x of clients)x.send({type:'ready'});await until(()=>a.lobby.members.every(p=>p.ready));a.send({type:'start'});await until(()=>clients.every(x=>x.state?.phase==='buy'));
 a.send({type:'buy',id:'heavy'});await sleep(150);assert.equal(player(a).cash,800);assert.equal(player(a).slots[0],null);
-a.send({type:'buy',id:'smg'});b.send({type:'buy',id:'pistol2'});await until(()=>player(a)?.slots[0]?.id==='smg'&&player(b)?.slots[1]?.id==='pistol2');assert.equal(player(a).cash,150);assert.equal(player(b).cash,350);assert.equal(player(a).slots.filter(Boolean).length,2);
+a.send({type:'buy',id:'smg'});b.send({type:'buy',id:'pistol2'});c.send({type:'armor'});await until(()=>player(c)?.armor===50);assert.equal(player(c).cash,450);c.send({type:'armor'});c.send({type:'ping',t:12345});await until(()=>c.events.some(m=>m.type==='pong'&&m.t===12345));assert.equal(player(c).cash,450);await until(()=>player(a)?.slots[0]?.id==='smg'&&player(b)?.slots[1]?.id==='pistol2');assert.equal(player(a).cash,150);assert.equal(player(b).cash,350);assert.equal(player(a).slots.filter(Boolean).length,2);
 a.send({type:'swap',slot:1});await until(()=>player(a).active===1);a.send({type:'swap',slot:0});await until(()=>player(a).active===0);
 console.log('PASS: public room discovery, economy, unaffordable purchase rejected, two slots and swap');
 await until(()=>a.state.phase==='play',22000);
@@ -29,6 +29,6 @@ a.send({type:'swap',slot:0});await until(()=>player(a).active===0);
 console.log('PASS: elimination, weapon dropped, pickup, replaced pistol dropped and two-slot limit preserved');
 await attack(a,d.id);await until(()=>a.state.phase==='result');assert.deepEqual(a.state.wins,[1,0]);assert.equal(player(a).kills,2);
 await until(()=>a.state.round===2&&a.state.phase==='buy',10000);
-assert.equal(player(a).slots[0].id,'smg');assert.equal(player(a).slots[1].id,'pistol2');assert.equal(player(a).slots[0].ammo,30);assert.equal(player(a).hp,100);assert.equal(player(b).slots[0],null);assert.equal(player(b).slots[1].id,'pistol');assert.equal(a.state.drops.length,0);
+assert.equal(player(a).slots[0].id,'smg');assert.equal(player(a).slots[1].id,'pistol2');assert.equal(player(a).slots[0].ammo,30);assert.equal(player(a).hp,100);assert.equal(player(c).armor,50);assert.equal(player(b).slots[0],null);assert.equal(player(b).slots[1].id,'pistol');assert.equal(a.state.drops.length,0);
 console.log('PASS: round victory, scoreboard, survivors retain weapons, defeated reset, ammo replenished');
 }finally{for(const c of clients)c.ws.close();child.kill();}});
