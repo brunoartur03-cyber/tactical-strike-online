@@ -1,0 +1,10 @@
+# v0.7.1 candidate and next releases
+
+Candidate lives on cloud-multiplayer-tests; main remains production until isolated tests pass and release is explicitly promoted.
+
+- v0.7.1: bot navigation/reaction/separation, finite ammunition with fallback weapon online, more frequent state updates (target ~30 Hz), RTT measurement and bounded client-side visual extrapolation (server remains authoritative), online shop filters, stats and armor. Second map Pátio de Manutenção is local-only; online intentionally redirects to Terminal de Cargas to avoid incompatible collision geometry. New map has 217/217 connected floor cells and all ten initial positions reachable.
+- v0.8: unify level definitions across server and browser, add immutable map ID/version to room config and state, ensure matching scene/collisions before entry, then enable online map selector. Verify both maps with browser and server integration tests.
+- v0.9: dedicated Supabase project (not shared with another game), Supabase Auth Google/email, server verifies access tokens against provider, associates stable UUID with connection, stores verified match results using server-only credential. Use database/001-ranking-proposed.sql as a review starting point; no DB has been provisioned or schema applied. Keep guests for casual play. Never expose service role secret or store it in GitHub Pages.
+- v1.0: separate casual statistics from ranked human-only results, transactional idempotent writes (match ID + player ID), handle disconnects and abandons, choose rating formula after matchmaking tests, prevent farming bot wins. Public leaderboard exposes only chosen nickname and rating, not email or auth IDs. Durable hosting/storage may require a separate plan; no paid service has been created.
+
+Measure RTT and frame time on multiple networks before claiming reduced latency. Region remains Virginia; actual network delay depends on route and player location. Software-rendered CI is functional verification, not physical-device FPS benchmarking.
