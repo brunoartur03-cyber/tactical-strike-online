@@ -16,7 +16,7 @@ jobs:
           node-version: '22'
       - run: npm install --omit=dev
       - name: Local integration test on cloud runner
-        run: npm test
+        run: node --test server/test.mjs server/round-test.mjs
       - name: Public Render service - two independent clients
         run: |
           node --input-type=module <<'JS'
