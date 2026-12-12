@@ -16,6 +16,8 @@ export const structures=Object.freeze([
  {id:"cover-a",x:22,z:22,w:2.1,d:2.1,y:0,h:.95,kind:"cover"},
  {id:"cover-b",x:58,z:46,w:2.2,d:2.2,y:0,h:1.65,kind:"cover"},
  {id:"cover-c",x:46,z:26,w:2.1,d:1.6,y:0,h:1.25,kind:"cover"},
+ {id:"pallet-n",x:38,z:22,w:1.6,d:1.6,y:0,h:.75,kind:"cover"},
+ {id:"pallet-s",x:54,z:54,w:1.8,d:1.5,y:0,h:1.05,kind:"cover"},
  {id:"rail-n",x:38,z:36.12,w:12,d:.24,y:2.4,h:.9,kind:"rail"},
  {id:"rail-s",x:38,z:39.88,w:12,d:.24,y:2.4,h:.9,kind:"rail"},
  ...[{x:46,z:16.12,w:8,y:1.8},{x:46,z:19.88,w:8,y:1.8},{x:24,z:48.12,w:10,y:2.1},{x:24,z:51.88,w:10,y:2.1}].map((v,i)=>({...v,id:"new-rail-"+i,d:.24,h:.9,kind:"rail"}))
