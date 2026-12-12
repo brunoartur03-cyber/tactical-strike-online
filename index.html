@@ -93,7 +93,16 @@ if(!alternate){
   platformMat.side=THREE.DoubleSide;const m=mesh(flat,platformMat,0,0,0);walls.push(m);
  }
  for(const b of structures){const m=detail(b.x,b.y+b.h/2,b.z,b.w,b.h,b.d,b.kind==='cover'?crateMat:b.kind==='rail'?hazard:containerColors[1]);walls.push(m);if(b.kind==='cover'){for(const k of [-1,1]){detail(b.x+k*b.w*.34,b.y+b.h-.045,b.z,b.w*.12,.085,b.d*.99,steel);detail(b.x+k*b.w*.34,b.y+b.h/2,b.z+b.d*.495,b.w*.12,b.h*.98,.015,steel);detail(b.x+k*b.w*.34,b.y+b.h/2,b.z-b.d*.495,b.w*.12,b.h*.98,.015,steel);}for(const k of [-1,1])detail(b.x,b.y+.08,b.z+k*b.d*.34,b.w*.97,.13,b.d*.13,dark);}}
- for(const x of [30,34])for(const z of [12.25,15.75])detail(x,1.42,z,.08,2.75,.07,steel);
+ // Corrugated panels and framing on both sides of the accessible container.
+ for(const z of [12.25,15.75]){for(let i=0;i<27;i++)detail(28.2+i*.28,1.42,z,.065,2.70,.06,containerColors[1]);for(const x of [28.14,32,35.86])detail(x,1.42,z,.13,2.79,.11,steel);for(const y of [.09,2.76])detail(32,y,z,7.9,.13,.11,steel);}
+ for(const z of [12.07,15.93])for(let i=0;i<27;i++)detail(28.2+i*.28,1.42,z,.065,2.70,.05,containerColors[1]);
+ for(const x of [28.12,35.88]){detail(x,2.86,14,.22,.13,3.83,steel);for(const z of [12.22,15.78])detail(x,1.42,z,.22,2.79,.13,steel);}
+ for(let i=0;i<13;i++)detail(28.35+i*.59,.012,14,.025,.018,3.30,steel);
+ // Distinct loading bays: painted industrial lines only, aligned to flat walkable areas.
+ for(const [x,z] of [[18,20],[38,24],[54,48],[62,50]]){if(!gridSolid(MAP,x,z)&&groundHeight(MAP,x,z)===0){for(const side of [-1,1])detail(x+side*1.65,.019,z,.095,.018,3.1,hazard);for(let j=0;j<5;j++)detail(x-1.2+j*.6,.019,z-1.48,.32,.018,.10,white);}}
+ const labels=[{x:12,z:18,n:'01',sub:'RECEBIMENTO'},{x:40,z:22,n:'02',sub:'EXPEDIÇÃO'},{x:64,z:48,n:'03',sub:'CARGA SUL'}];
+ for(const l of labels){const sign=mesh(signGeo,signTexture(l.n,l.sub),l.x,4.45,l.z);sign.scale.set(2.6,1.25,1);sign.rotation.y=Math.PI/2;}
+
 }
 // Decorative scenery is deliberately outside navigation lanes or inside existing solid cells.
 const rubber=mat(0x202729), truckPaint=mat(0x62736d), crateWood=mat(0x806b48), foliage=mat(0x506b3b), foliage2=mat(0x718456), dirt=mat(0x615a45), lampMat=new THREE.MeshBasicMaterial({color:0xffe5bc}), rustMat=mat(0x6e4935);
