@@ -45,7 +45,7 @@ export function createObjective(map,mode,round=1,layout=0){
  return {mode,scores:[0,0],zones,points,active:0,elapsed:0,clock:0,bases,attacker:(round-1)%2,site:zone(nearest(38,34),'OBJ'),stage:'idle',progress:0,remaining:0,winner:null,done:false};
 }
 const objNear=(a,b,r=3.2)=>a&&b&&Math.hypot(a.x-b.x,a.z-b.z)<=r;
-const objInside=(map,a,b,r=3.2)=>objNear(a,b,r)&&Math.abs((a.feet??groundHeight(map,a.x,a.z))-groundHeight(map,b.x,b.z))<1.2;
+const objInside=(map,a,b,r=3.2)=>objNear(a,b,r)&&Math.abs((a.feet??(groundHeight(map,a.x,a.z)+(a.jumpY||0)))-groundHeight(map,b.x,b.z))<1.2;
 function occupants(map,actors,z){return [0,1].map(t=>actors.some(a=>a.team===t&&a.hp>0&&objInside(map,a,z)));}
 function zoneTick(map,z,actors,dt,capture){
  const [a,b]=occupants(map,actors,z);z.contested=a&&b;const team=a===b?-1:a?0:1;
@@ -83,7 +83,7 @@ export function objectiveGoal(o,actor,index=0){
  return null;
 }
 export function objectiveMotion(map,o,actor,brain,decision,now,index=0){
- const g=objectiveGoal(o,actor,index);if(!g||decision.seen)return decision;
+ const g=objectiveGoal(o,actor,index),carrying=o?.mode==='ctf'&&o.bases[1-actor.team].carrier===actor.id;if(!g||(decision.seen&&!carrying))return decision;
  if(objNear(actor,g,o.mode==='ctf'?1.2:2)){return {...decision,vx:0,vz:0};}
  const key=g.x+','+g.z;if(brain.objKey!==key||now>=(brain.objNext||0)||!brain.objPath?.length){brain.objKey=key;brain.objNext=now+900;brain.objPath=findPath(map,actor,g);}
  while(brain.objPath?.length&&Math.hypot(brain.objPath[0][0]-actor.x,brain.objPath[0][1]-actor.z)<.65)brain.objPath.shift();
