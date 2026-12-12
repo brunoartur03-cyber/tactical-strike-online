@@ -1,6 +1,6 @@
 {
   "name": "tactical-strike-online",
-  "version": "0.8.8-beta",
+  "version": "0.8.9-beta",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node server/index.mjs",
-    "test": "node --test server/test.mjs server/round-test.mjs server/maps-test.mjs server/dynamic-map-test.mjs server/combat-maps-test.mjs"
+    "test": "node --test server/test.mjs server/round-test.mjs server/maps-test.mjs server/dynamic-map-test.mjs server/combat-maps-test.mjs server/movement-test.mjs"
   },
   "dependencies": {
     "ws": "8.23.2"
