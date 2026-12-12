@@ -9,7 +9,7 @@ const player=(c,id=c.id)=>c.state?.players.find(p=>p.id===id);
 const input=(c,options={})=>c.send({type:'input',f:0,s:0,yaw:player(c)?.yaw??0,pitch:0,...options});
 async function go(c,x,z){const end=Date.now()+22000;while(Date.now()<end){const p=player(c),dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(d<.55){input(c);await sleep(100);return;}input(c,{yaw:Math.atan2(-dx,-dz),f:Math.min(1,d/2),sprint:d>3});await sleep(60);}throw Error('Movement timeout '+JSON.stringify(player(c)));}
 async function attack(c,id){const end=Date.now()+6000;while(Date.now()<end){const p=player(c),v=player(c,id);if(v.hp<=0){input(c);return;}input(c,{yaw:Math.atan2(p.x-v.x,p.z-v.z),pitch:Math.atan2(v.y-p.y,Math.hypot(v.x-p.x,v.z-p.z)),fire:true});await sleep(90);}throw Error('Combat timeout');}
-test('complete round: economy, slot limits, combat, drops, pickup, retention', {timeout:110000},async()=>{const child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,PORT:String(port)},stdio:'inherit'});const clients=[];try{
+test('complete round: economy, slot limits, combat, drops, pickup, retention', {timeout:110000},async()=>{const child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,PORT:String(port),TSO_FIXED_SPAWN:'1'},stdio:'inherit'});const clients=[];try{
 for(let i=0;i<100;i++){try{if((await fetch(base+'/health')).ok)break;}catch{}await sleep(100);}
 const [a,b,c,d]=Array.from({length:4},()=>client());clients.push(a,b,c,d);await until(()=>clients.every(x=>x.id));
 a.send({type:'create',name:'Azul A',room:'CI rodada isolada',size:2,public:true,fill:false,ally:1,enemy:1,wins:3});const l=await until(()=>a.lobby);b.send({type:'list'});await until(()=>b.events.some(m=>m.type==='rooms'&&m.rooms.some(r=>r.code===l.code)));
