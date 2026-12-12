@@ -61,7 +61,7 @@ export function tickObjective(map,o,actors,dt,seconds){
  }else if(o.mode==='hardpoint'){
   const next=Math.floor(o.elapsed/30)%o.zones.length;if(next!==o.active){o.active=next;o.clock=0;}
   const z=o.zones[o.active];const [a,b]=occupants(map,alive,z);z.contested=a&&b;z.owner=a===b?-1:a?0:1;
-  if(z.owner<0)o.clock=0;else{o.clock+=dt;while(o.clock>=1){o.clock--;o.scores[z.owner]++;}}
+  if(z.owner<0||o.scoringTeam!==z.owner)o.clock=0;o.scoringTeam=z.owner;if(z.owner>=0){o.clock+=dt;while(o.clock>=1){o.clock--;o.scores[z.owner]++;}}
  }else if(o.mode==='ctf'){
   for(let t=0;t<2;t++){const flag=o.bases[t];if(flag.carrier&&!alive.some(a=>a.id===flag.carrier))flag.carrier=null;if(!flag.carrier){const a=alive.find(a=>a.team!==t&&objInside(map,a,flag,2));if(a)flag.carrier=a.id;}}
   for(let t=0;t<2;t++){const enemy=o.bases[1-t],own=o.bases[t],a=alive.find(a=>a.id===enemy.carrier);if(a&&a.team===t&&!own.carrier&&objInside(map,a,own,2)){o.scores[t]++;enemy.carrier=null;}}
