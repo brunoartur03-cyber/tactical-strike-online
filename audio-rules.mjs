@@ -1,5 +1,5 @@
 // Procedural audio for the fictional game; no downloaded sound assets.
-import {groundHeight,lineClear,isDynamic} from './dynamic-map.mjs';
+import {groundHeight,lineClear,isDynamic,findPath} from './dynamic-map.mjs';
 export function surfaceAt(map,x,z){if(groundHeight(map,x,z)>.25)return 'metal';if(isDynamic(map)&&x>28&&x<36&&z>12&&z<16)return 'metal';if(z<12||z>56)return 'gravel';return 'concrete';}
 export function acousticMix(map,listener,source,yaw,doors={}){
  const dx=source.x-listener.x,dz=source.z-listener.z,dy=(source.y??1.62)-(listener.y??1.62),d=Math.hypot(dx,dz,dy);
@@ -31,4 +31,13 @@ export function hearingCue(map,self,cues,level,now,doors={},individual=false){
  const mix=acousticMix(map,self,c,self.yaw,doors),range=max*(c.kind==='step'?.48:1)*(mix.cutoff<2000?.48:1);
  if(mix.distance>range)continue;const score=mix.distance+(now-c.at)/300;if(score<rank){rank=score;best={x:c.x,z:c.z,at:c.at};}}
  return best;
+}
+
+export function heardMotion(map,self,brain,decision,cues,level,now,doors={},individual=false){
+ if(decision.seen||brain.last)return decision;
+ if(now>=(brain.hearAt||0)){brain.hearAt=now+250;const cue=hearingCue(map,self,cues,level,now,doors,individual);if(cue&&cue.at>(brain.heard?.at??-1)){brain.heard=cue;brain.hearPath=findPath(map,self,cue);}}
+ const cue=brain.heard;if(!cue||now-cue.at>1600||Math.hypot(self.x-cue.x,self.z-cue.z)<1.2){brain.heard=null;return decision;}
+ while(brain.hearPath?.length&&Math.hypot(brain.hearPath[0][0]-self.x,brain.hearPath[0][1]-self.z)<.65)brain.hearPath.shift();
+ const q=brain.hearPath?.length?{x:brain.hearPath[0][0],z:brain.hearPath[0][1]}:cue,dx=q.x-self.x,dz=q.z-self.z,n=Math.hypot(dx,dz);if(n<.05)return decision;
+ return {...decision,vx:dx/n*decision.profile.run*.75,vz:dz/n*decision.profile.run*.75,yaw:Math.atan2(-dx,-dz)};
 }
