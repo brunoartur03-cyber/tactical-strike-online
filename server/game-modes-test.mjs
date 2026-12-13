@@ -6,6 +6,7 @@ import * as combat from '../combat-rules.mjs';
 import * as motion from '../movement-rules.mjs';
 import * as ai from '../bot-intelligence.mjs';
 import * as modes from '../game-modes.mjs';
+import * as audio from '../audio-rules.mjs';
 const {gameModes,modeId,hostile,individual,continuous,gunAt,gunSequence,teamScores,resultFor,respawnPoint}=modes;
 test('mode defaults and independent competition rules',()=>{
  assert.equal(modeId('invalid'),'competitive');assert.equal(continuous('competitive'),false);assert.equal(continuous('tdm'),true);
@@ -27,7 +28,7 @@ test('respawns avoid occupied points and map collisions on both maps',()=>{
 });
 const source=await readFile(new URL('./index.mjs',import.meta.url),'utf8');
 const body=source.slice(source.indexOf('const mapId='),source.indexOf('const server=http.createServer'));
-const deps={...map,...combat,...motion,...ai,...modes};
+const deps={...map,...combat,...motion,...ai,...modes,...audio};
 const S=new Function(...Object.keys(deps),'WebSocket','randomUUID','process',body+';return {fighter,kill,hurt,simulate,state,botCount,capacity,respawn,startRound};')(...Object.values(deps),{OPEN:1},()=>String(Math.random()),{env:{TSO_FIXED_SPAWN:'1'}});
 function room(mode){const players=[0,1].map((t)=>S.fighter({id:'p'+t,name:'P'+t},t,0,null,map.terminal));return {players,phase:'play',until:Date.now()+300000,config:{mode,map:'terminal',ally:1,enemy:1,wins:7,size:5,blueSize:2,redSize:4,fill:true,botMode:'custom',blueBots:1,redBots:3},doors:{},members:new Map(),drops:[],utilities:[],round:1,wins:[0,0]};}
 test('server: asymmetric capacity, score, death and timed respawn',()=>{
