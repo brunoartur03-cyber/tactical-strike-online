@@ -1,6 +1,6 @@
 {
   "name": "tactical-strike-online",
-  "version": "0.9.4.3-beta",
+  "version": "0.9.4.4-beta",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,9 +8,10 @@
   },
   "scripts": {
     "start": "node server/index.mjs",
-    "test": "node --test server/test.mjs server/round-test.mjs server/maps-test.mjs server/dynamic-map-test.mjs server/combat-maps-test.mjs server/movement-test.mjs server/bot-intelligence-test.mjs server/game-modes-test.mjs server/objective-modes-test.mjs server/audio-test.mjs server/progression-test.mjs"
+    "test": "node --test server/test.mjs server/round-test.mjs server/maps-test.mjs server/dynamic-map-test.mjs server/combat-maps-test.mjs server/movement-test.mjs server/bot-intelligence-test.mjs server/game-modes-test.mjs server/objective-modes-test.mjs server/audio-test.mjs server/progression-test.mjs server/cloud-test.mjs"
   },
   "dependencies": {
-    "ws": "8.23.2"
+    "ws": "8.23.2",
+    "pg": "8.16.3"
   }
 }
