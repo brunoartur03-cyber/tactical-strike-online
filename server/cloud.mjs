@@ -34,7 +34,7 @@ export function createCloud(env=process.env){
  const store=pool?createStore(pool):null;let ready=false,initPending=false;
  if(pool)pool.on('error',()=>{ready=false;});
  async function initialize(){if(!store||initPending||ready)return;initPending=true;try{await store.init();ready=true;}catch{console.warn('Cloud database unavailable');}finally{initPending=false;}}
- if(store){void initialize();setInterval(initialize,30000).unref();}
+ let initTimer=null;if(store){void initialize();initTimer=setInterval(initialize,30000);initTimer.unref();}
  async function account(req){if(!ready)return null;return store.authenticate(readCookie(req,'tso_session')).catch(()=>null);}
  async function route(req,res,url){
   if(!url.pathname.startsWith('/api/cloud/'))return false;
@@ -63,6 +63,10 @@ export function createCloud(env=process.env){
    const input=await body(req);const result=path==='equip'?await store.equip(id,input.id):await store.rename(id,input.name);json(res,200,result);return true;
   }catch{if(path==='callback'){redirect(res,'/?cloud=error',[cookie('tso_oauth','',0)]);}else json(res,503,{error:'Conta temporariamente indisponível'});return true;}
  }
- async function settle(r,send){if(!ready||r.cloudSettled||r.cloudBusy)return;r.cloudBusy=true;try{for(const rec of matchRecords(r)){const a=await store.credit(rec.account,rec.match);send(rec.client.ws,{type:'cloud_reward',applied:!!a.applied,earned:a.earned||0,tokens:a.tokens||0,levels:a.levels||0,seasonPoints:a.seasonPoints||0,medals:a.medals||[],events:a.events||[],unlocks:a.unlocks||[]});}r.cloudSettled=true;}catch{r.cloudRetryAt=Date.now()+5000;console.warn('Cloud match settlement pending');}finally{r.cloudBusy=false;}}
- return {route,account,settle,origin};
+ const pending=new Map();let flushing=false;
+ async function flush(){if(!ready||flushing||!pending.size)return;flushing=true;try{for(const [key,rec] of pending){try{const a=await store.credit(rec.account,rec.match);pending.delete(key);rec.send(rec.client.ws,{type:'cloud_reward',applied:!!a.applied,earned:a.earned||0,tokens:a.tokens||0,levels:a.levels||0,seasonPoints:a.seasonPoints||0,medals:a.medals||[],events:a.events||[],unlocks:a.unlocks||[]});}catch{console.warn('Cloud match settlement pending');break;}}}finally{flushing=false;}}
+ const retryTimer=store?setInterval(()=>void flush(),5000):null;retryTimer?.unref();
+ async function settle(r,send){if(!store||r.cloudSettled)return;r.cloudSettled=true;for(const rec of matchRecords(r))pending.set(rec.account+':'+rec.match.id,{...rec,send});await flush();}
+ async function close(){clearInterval(initTimer);clearInterval(retryTimer);if(pool)await pool.end();}
+ return {route,account,settle,origin,close};
 }
