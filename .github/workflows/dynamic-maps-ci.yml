@@ -1,12 +1,26 @@
 name: Dynamic Maps CI
 on:
   push:
-    branches: [dynamic-maps-v087, combat-maps-v088, movement-environment-v089, bot-intelligence-v090, game-modes-v091, objective-modes-v092, audio-immersion-v093, player-progression-v094, progression-rewards-v0941, mastery-rewards-v0942, season-rewards-v0943, cloud-multiplayer-tests]
+    branches: [dynamic-maps-v087, combat-maps-v088, movement-environment-v089, bot-intelligence-v090, game-modes-v091, objective-modes-v092, audio-immersion-v093, player-progression-v094, progression-rewards-v0941, mastery-rewards-v0942, season-rewards-v0943, cloud-progression-v0944, cloud-multiplayer-tests]
   workflow_dispatch:
 jobs:
   regression:
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: tso_test
+          POSTGRES_PASSWORD: fixture_only
+          POSTGRES_DB: tso_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,3 +28,5 @@ jobs:
           node-version: '22'
       - run: npm install
       - run: npm test
+        env:
+          TEST_DATABASE_URL: postgresql://tso_test:fixture_only@localhost:5432/tso_test
