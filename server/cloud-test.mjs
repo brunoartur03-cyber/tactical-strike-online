@@ -24,3 +24,19 @@ test('Postgres persists profiles, isolates users, and serializes duplicate credi
  await pool.query('DELETE FROM tso_players WHERE id=ANY($1)',[[a,b]]);
  }finally{await pool.end();}
 });
+
+test('configured API validates session and origin, rejects forged progression and uses OAuth state and PKCE',{skip:!process.env.TEST_DATABASE_URL},async()=>{
+ const pool=new pg.Pool({connectionString:process.env.TEST_DATABASE_URL}),store=createStore(pool),origin='https://beta.example.test',cloud=createCloud({DATABASE_URL:process.env.TEST_DATABASE_URL,GOOGLE_CLIENT_ID:'fixture-client',GOOGLE_CLIENT_SECRET:'fixture-secret',TSO_PUBLIC_ORIGIN:origin});
+ let user;try{await store.init();user='test:'+crypto.randomUUID();const session=await store.createSession(user);
+ async function request(path,method='GET',requestOrigin=origin,input={},cookies='tso_session='+session){let status,headers={},content='';const req={method,headers:{origin:requestOrigin,cookie:cookies},async *[Symbol.asyncIterator](){yield JSON.stringify(input);}};const res={setHeader(k,v){headers[k]=v;},writeHead(s,h){status=s;Object.assign(headers,h);},end(v=''){content=v;}};assert.equal(await cloud.route(req,res,new URL(origin+'/api/cloud/'+path)),true);return {status,headers,body:content?JSON.parse(content):null};}
+ let status;for(let i=0;i<100;i++){status=await request('status');if(status.body.enabled)break;await new Promise(r=>setTimeout(r,50));}
+ assert.ok(status.body.enabled);assert.ok(status.body.authenticated);assert.equal(status.body.profile.xp,0);
+ assert.equal((await request('rename','POST','https://evil.example',{name:'forged'})).status,403);
+ assert.equal((await request('award','POST',origin,{xp:999999})).status,404);
+ assert.equal((await request('equip','POST',origin,{id:'skin-aurora',xp:999999,tokens:99999})).body.ok,false);
+ assert.equal((await store.profile(user)).xp,0);
+ const login=await request('login');assert.equal(login.status,303);const u=new URL(login.headers.Location);assert.equal(u.hostname,'accounts.google.com');assert.equal(u.searchParams.get('code_challenge_method'),'S256');assert.ok(u.searchParams.get('state'));assert.ok(login.headers['Set-Cookie'][0].includes('HttpOnly; Secure; SameSite=Lax'));assert.ok(!login.headers.Location.includes('fixture-secret'));
+ const invalid=await request('callback?code=fake&state=wrong');assert.equal(invalid.status,303);assert.equal(invalid.headers.Location,'/?cloud=error');
+ assert.equal((await request('logout','POST')).status,200);assert.equal((await request('status')).body.authenticated,false);
+ }finally{await cloud.close();if(user)await pool.query('DELETE FROM tso_players WHERE id=$1',[user]);await pool.end();}
+});
