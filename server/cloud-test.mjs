@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import {createCloud,createStore,matchRecords} from './cloud.mjs';
+import {createCloud,createStore,matchRecords,schema} from './cloud.mjs';
 const fixture={id:'fixture-match',mode:'tdm',outcome:'win',online:true,kills:5,deaths:2,assists:2};
 test('only authenticated participating humans receive server-created match records',()=>{
  const c={id:'a',account:'google:alice'},guest={id:'b'},bot={id:'c',account:'google:fake'};
@@ -39,4 +39,24 @@ test('configured API validates session and origin, rejects forged progression an
  const invalid=await request('callback?code=fake&state=wrong');assert.equal(invalid.status,303);assert.equal(invalid.headers.Location,'/?cloud=error');
  assert.equal((await request('logout','POST')).status,200);assert.equal((await request('status')).body.authenticated,false);
  }finally{await cloud.close();if(user)await pool.query('DELETE FROM tso_players WHERE id=$1',[user]);await pool.end();}
+});
+
+test('private schema rejects invalid identifiers and does not fall back to public',async()=>{
+ assert.throws(()=>createStore({},'tso";drop schema public'),/Invalid database schema/);
+ const calls=[],pool={query:async q=>{calls.push(q);return {rows:[]};}};
+ await createStore(pool,'tso').init();
+ assert.ok(calls[0].includes('"tso".tso_players'));assert.ok(!calls[0].includes('CREATE TABLE'));
+});
+test('private Postgres schema works while OAuth is deliberately disabled',{skip:!process.env.TEST_DATABASE_URL},async()=>{
+ const pool=new pg.Pool({connectionString:process.env.TEST_DATABASE_URL}),name='test_'+crypto.randomUUID().replaceAll('-','');
+ let cloud;
+ try{
+  const db=await pool.connect();try{await db.query('BEGIN');await db.query('CREATE SCHEMA '+name);await db.query('SET LOCAL search_path TO '+name+', pg_catalog');await db.query(schema);await db.query('COMMIT');}catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
+  const store=createStore(pool,name);await store.init();const token=await store.createSession('fixture:private');assert.equal(await store.authenticate(token),'fixture:private');assert.ok((await store.credit('fixture:private',fixture)).applied);assert.equal((await store.profile('fixture:private')).matches,1);
+  cloud=createCloud({DATABASE_URL:process.env.TEST_DATABASE_URL,TSO_DB_SCHEMA:name});
+  async function request(path){let status,result;const res={writeHead(s){status=s;},end(v){result=JSON.parse(v);}};await cloud.route({method:'GET',headers:{cookie:'tso_session='+token}},res,new URL('https://beta.example/api/cloud/'+path));return {status,result};}
+  let response;for(let i=0;i<100;i++){response=await request('status');if(response.result.databaseReady)break;await new Promise(r=>setTimeout(r,50));}
+  assert.deepEqual(response.result,{enabled:false,databaseReady:true,oauthConfigured:false,authenticated:false,profile:null});
+  assert.equal((await request('login')).status,503);assert.equal(await cloud.account({headers:{cookie:'tso_session='+token}}),null);
+ }finally{if(cloud)await cloud.close();await pool.query('DROP SCHEMA IF EXISTS '+name+' CASCADE');await pool.end();}
 });

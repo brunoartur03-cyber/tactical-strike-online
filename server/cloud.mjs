@@ -9,14 +9,17 @@ CREATE TABLE IF NOT EXISTS tso_players (id text PRIMARY KEY, profile jsonb NOT N
 CREATE TABLE IF NOT EXISTS tso_sessions (token_hash text PRIMARY KEY, player_id text NOT NULL REFERENCES tso_players(id) ON DELETE CASCADE, expires_at timestamptz NOT NULL);
 CREATE TABLE IF NOT EXISTS tso_match_rewards (player_id text NOT NULL REFERENCES tso_players(id) ON DELETE CASCADE, match_id text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(player_id,match_id));
 `;
-export function createStore(pool){
- const init=()=>pool.query(schema);
- async function createSession(id){const t=token();await pool.query('INSERT INTO tso_players(id,profile) VALUES($1,$2) ON CONFLICT DO NOTHING',[id,JSON.stringify(newProfile())]);await pool.query('DELETE FROM tso_sessions WHERE expires_at<=now()');await pool.query("INSERT INTO tso_sessions(token_hash,player_id,expires_at) VALUES($1,$2,now()+interval '7 days')",[hash(t),id]);return t;}
- async function authenticate(t){if(typeof t!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(t))return null;const r=await pool.query('SELECT player_id FROM tso_sessions WHERE token_hash=$1 AND expires_at>now()',[hash(t)]);return r.rows[0]?.player_id||null;}
- const logout=t=>typeof t==='string'?pool.query('DELETE FROM tso_sessions WHERE token_hash=$1',[hash(t)]):Promise.resolve();
- async function profile(id){const r=await pool.query('SELECT profile FROM tso_players WHERE id=$1',[id]);return r.rows[0]?normalizeProfile(r.rows[0].profile):null;}
- async function transaction(id,fn){const db=await pool.connect();try{await db.query('BEGIN');const row=await db.query('SELECT profile FROM tso_players WHERE id=$1 FOR UPDATE',[id]);if(!row.rows.length)throw Error('Account unavailable');const result=await fn(db,normalizeProfile(row.rows[0].profile));if(result.profile)await db.query('UPDATE tso_players SET profile=$2,updated_at=now() WHERE id=$1',[id,JSON.stringify(result.profile)]);await db.query('COMMIT');return result;}catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}}
- const credit=(id,m)=>transaction(id,async(db,p)=>{const inserted=await db.query('INSERT INTO tso_match_rewards(player_id,match_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING match_id',[id,m.id]);if(!inserted.rowCount)return {applied:false,profile:p};const result=awardMatch(p,m);if(!result.applied)throw Error('Invalid match');return result;});
+export function createStore(pool,schemaName=''){
+ if(schemaName&&!/^[a-z_][a-z0-9_]{0,62}$/.test(schemaName))throw Error('Invalid database schema');
+ const sql=text=>schemaName?text.replace(/\btso_(players|sessions|match_rewards)\b/g,name=>'"'+schemaName+'".'+name):text;
+ // Hosted private schemas must already be provisioned and access-controlled.
+ const init=()=>pool.query(schemaName?sql('SELECT 1 FROM tso_players LIMIT 0; SELECT 1 FROM tso_sessions LIMIT 0; SELECT 1 FROM tso_match_rewards LIMIT 0;'):schema);
+ async function createSession(id){const t=token();await pool.query(sql('INSERT INTO tso_players(id,profile) VALUES($1,$2) ON CONFLICT DO NOTHING'),[id,JSON.stringify(newProfile())]);await pool.query(sql('DELETE FROM tso_sessions WHERE expires_at<=now()'));await pool.query(sql("INSERT INTO tso_sessions(token_hash,player_id,expires_at) VALUES($1,$2,now()+interval '7 days')"),[hash(t),id]);return t;}
+ async function authenticate(t){if(typeof t!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(t))return null;const r=await pool.query(sql('SELECT player_id FROM tso_sessions WHERE token_hash=$1 AND expires_at>now()'),[hash(t)]);return r.rows[0]?.player_id||null;}
+ const logout=t=>typeof t==='string'?pool.query(sql('DELETE FROM tso_sessions WHERE token_hash=$1'),[hash(t)]):Promise.resolve();
+ async function profile(id){const r=await pool.query(sql('SELECT profile FROM tso_players WHERE id=$1'),[id]);return r.rows[0]?normalizeProfile(r.rows[0].profile):null;}
+ async function transaction(id,fn){const db=await pool.connect();try{await db.query('BEGIN');const row=await db.query(sql('SELECT profile FROM tso_players WHERE id=$1 FOR UPDATE'),[id]);if(!row.rows.length)throw Error('Account unavailable');const result=await fn(db,normalizeProfile(row.rows[0].profile));if(result.profile)await db.query(sql('UPDATE tso_players SET profile=$2,updated_at=now() WHERE id=$1'),[id,JSON.stringify(result.profile)]);await db.query('COMMIT');return result;}catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}}
+ const credit=(id,m)=>transaction(id,async(db,p)=>{const inserted=await db.query(sql('INSERT INTO tso_match_rewards(player_id,match_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING match_id'),[id,m.id]);if(!inserted.rowCount)return {applied:false,profile:p};const result=awardMatch(p,m);if(!result.applied)throw Error('Invalid match');return result;});
  const equip=(id,item)=>transaction(id,async(_db,p)=>redeemCosmetic(p,item));
  const rename=(id,name)=>transaction(id,async(_db,p)=>({profile:normalizeProfile({...p,name})}));
  return {init,createSession,authenticate,logout,profile,credit,equip,rename};
@@ -29,19 +32,19 @@ async function body(req){let data='';for await(const chunk of req){data+=chunk;i
 export function matchRecords(r){if(r.phase!=='finished'||!r.matchId)return [];const seen=new Set();return [...r.members.values()].flatMap(c=>{const p=r.players.find(p=>p.id===c.id);if(!c.account||!p||p.bot||p.disconnected||seen.has(c.account))return [];seen.add(c.account);return [{account:c.account,client:c,match:{id:r.matchId,mode:r.config.mode||'competitive',outcome:outcomeFor(r.config.mode,r.modeResult,r.wins,p.team,p.id),online:true,kills:p.kills,deaths:p.deaths,assists:p.assists}}];});}
 export function createCloud(env=process.env){
  const origin=env.TSO_PUBLIC_ORIGIN||'https://tactical-strike-online-beta.onrender.com',redirectUri=origin+'/api/cloud/callback';
- const configured=!!(env.DATABASE_URL&&env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET);
- const pool=configured?new pg.Pool({connectionString:env.DATABASE_URL,max:5,connectionTimeoutMillis:5000,statement_timeout:8000}):null;
- const store=pool?createStore(pool):null;let ready=false,initPending=false;
+ const oauthConfigured=!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET);
+ const pool=env.DATABASE_URL?new pg.Pool({connectionString:env.DATABASE_URL,max:5,connectionTimeoutMillis:5000,statement_timeout:8000}):null;
+ const store=pool?createStore(pool,env.TSO_DB_SCHEMA||''):null;let ready=false,initPending=false;
  if(pool)pool.on('error',()=>{ready=false;});
- async function initialize(){if(!store||initPending||ready)return;initPending=true;try{await store.init();ready=true;}catch{console.warn('Cloud database unavailable');}finally{initPending=false;}}
+ async function initialize(){if(!store||initPending||ready)return;initPending=true;try{await store.init();ready=true;console.info('Cloud database ready');}catch(e){const code=typeof e?.code==='string'&&/^[A-Z0-9_]{1,40}$/.test(e.code)?e.code:'UNKNOWN';console.warn('Cloud database unavailable:',code);}finally{initPending=false;}}
  let initTimer=null;if(store){void initialize();initTimer=setInterval(initialize,30000);initTimer.unref();}
- async function account(req){if(!ready)return null;return store.authenticate(readCookie(req,'tso_session')).catch(()=>null);}
+ async function account(req){if(!ready||!oauthConfigured)return null;return store.authenticate(readCookie(req,'tso_session')).catch(()=>null);}
  async function route(req,res,url){
   if(!url.pathname.startsWith('/api/cloud/'))return false;
   const path=url.pathname.slice(11);
   try{
-   if(path==='status'&&req.method==='GET'){const id=await account(req);return json(res,200,{enabled:ready,authenticated:!!id,profile:id?await store.profile(id):null}),true;}
-   if(!ready){json(res,503,{error:'Conta em nuvem ainda indisponível'});return true;}
+   if(path==='status'&&req.method==='GET'){const id=await account(req);return json(res,200,{enabled:ready&&oauthConfigured,databaseReady:ready,oauthConfigured,authenticated:!!id,profile:id?await store.profile(id):null}),true;}
+   if(!ready||!oauthConfigured){json(res,503,{error:'Conta em nuvem ainda indisponível'});return true;}
    if(path==='login'&&req.method==='GET'){
     const state=token(),verifier=token(),challenge=createHash('sha256').update(verifier).digest('base64url');
     const q=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:redirectUri,response_type:'code',scope:'openid',state,code_challenge:challenge,code_challenge_method:'S256'});
