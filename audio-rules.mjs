@@ -9,7 +9,7 @@ export function acousticMix(map,listener,source,yaw,doors={}){
  return {distance:d,pan,cutoff:clear?12500:1050,attenuation:(clear?1:.42)/(1+d*.10+d*d*.0018),wet:indoor?.22:.07};
 }
 export const soundProfiles=Object.freeze({
- pistol:[.17,115,.48,.025],smg:[.13,155,.40,.014],rifle:[.23,84,.64,.033],heavy:[.32,58,.72,.05],bot:[.20,98,.58,.03],hit:[.095,620,.15,.009],reload:[.23,340,.18,.075],pistol2:[.19,105,.52,.03],ak:[.23,80,.69,.04],scar:[.20,95,.62,.028],shotgun:[.30,62,.76,.055],sniper:[.32,55,.77,.06],vss:[.12,145,.31,.018],step:[.105,75,.17,.025],concrete:[.105,75,.17,.025],metal:[.16,280,.15,.042],gravel:[.14,105,.19,.035],burst:[.62,42,.7,.14],objective:[.24,520,.13,.08],ambient:[3.0,46,.025,.5]});
+ pistol:[.17,115,.48,.025],smg:[.13,155,.40,.014],rifle:[.23,84,.64,.033],heavy:[.32,58,.72,.05],bot:[.20,98,.58,.03],hit:[.095,620,.15,.009],reload:[.23,340,.18,.075],pistol2:[.19,105,.52,.03],ak:[.23,80,.69,.04],scar:[.20,95,.62,.028],shotgun:[.30,62,.76,.055],sniper:[.32,55,.77,.06],vss:[.12,145,.31,.018],lumen:[.16,128,.44,.024],atlas:[.24,87,.62,.04],raptor:[.12,168,.34,.013],lynx:[.17,116,.47,.022],orion:[.20,102,.55,.027],falcon:[.29,64,.68,.047],bastion:[.24,73,.64,.038],breach:[.26,69,.69,.047],step:[.105,75,.17,.025],concrete:[.105,75,.17,.025],metal:[.16,280,.15,.042],gravel:[.14,105,.19,.035],burst:[.62,42,.7,.14],objective:[.24,520,.13,.08],ambient:[3.0,46,.025,.5]});
 export function synthesize(id,sampleRate=22050){
  const [duration,freq,strength,decay]=soundProfiles[id]||soundProfiles.bot,n=Math.ceil(sampleRate*duration),out=new Float32Array(n);
  let seed=97+id.split('').reduce((s,c)=>s+c.charCodeAt(0),0),low=0;

@@ -3,14 +3,14 @@ export const gameModes=Object.freeze({
  competitive:{name:'Eliminação competitiva',seconds:120,target:7,teams:true,respawn:false},
  tdm:{name:'Mata-mata em equipe',seconds:300,target:25,teams:true,respawn:true},
  ffa:{name:'Todos contra todos',seconds:300,target:15,teams:false,respawn:true},
- gun:{name:'Jogo de armas',seconds:300,target:10,teams:false,respawn:true},
+ gun:{name:'Jogo de armas',seconds:300,target:18,teams:false,respawn:true},
  domination:{name:'Dominação',seconds:300,target:150,teams:true,respawn:true},
  hardpoint:{name:'Ponto estratégico',seconds:300,target:100,teams:true,respawn:true},
  ctf:{name:'Captura de bandeira',seconds:300,target:3,teams:true,respawn:true},
  search:{name:'Buscar e destruir',seconds:120,target:7,teams:true,respawn:false}
 });
 export const modeId=v=>typeof v==='string'&&Object.hasOwn(gameModes,v)?v:'competitive';
-export const gunSequence=Object.freeze(['pistol','pistol2','smg','shotgun','rifle','ak','scar','vss','heavy','sniper']);
+export const gunSequence=Object.freeze(['pistol','lumen','pistol2','atlas','raptor','smg','lynx','shotgun','breach','orion','rifle','ak','scar','vss','bastion','falcon','heavy','sniper']);
 export const gunAt=k=>gunSequence[Math.min(gunSequence.length-1,Math.max(0,Math.floor(k)||0))];
 export const individual=mode=>!gameModes[modeId(mode)].teams;
 export const continuous=mode=>gameModes[modeId(mode)].respawn;
