@@ -30,10 +30,20 @@ function json(res,status,body){res.writeHead(status,{'Content-Type':'application
 function redirect(res,location,cookies=[]){res.writeHead(303,{Location:location,'Set-Cookie':cookies,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});res.end();}
 async function body(req){let data='';for await(const chunk of req){data+=chunk;if(data.length>4096)throw Error('Payload too large');}return JSON.parse(data||'{}');}
 export function matchRecords(r){if(r.phase!=='finished'||!r.matchId)return [];const seen=new Set();return [...r.members.values()].flatMap(c=>{const p=r.players.find(p=>p.id===c.id);if(!c.account||!p||p.bot||p.disconnected||seen.has(c.account))return [];seen.add(c.account);return [{account:c.account,client:c,match:{id:r.matchId,mode:r.config.mode||'competitive',outcome:outcomeFor(r.config.mode,r.modeResult,r.wins,p.team,p.id),online:true,kills:p.kills,deaths:p.deaths,assists:p.assists}}];});}
+export function databasePoolOptions(env){
+ let connectionString=env.DATABASE_URL,ssl;
+ if(env.TSO_DB_CA_PEM){
+  const url=new URL(connectionString);
+  for(const key of ['sslmode','sslrootcert','sslcert','sslkey','ssl','uselibpqcompat'])url.searchParams.delete(key);
+  connectionString=url.toString();
+  ssl={ca:env.TSO_DB_CA_PEM,rejectUnauthorized:true};
+ }
+ return {connectionString,...(ssl?{ssl}:{}),max:5,connectionTimeoutMillis:5000,statement_timeout:8000};
+}
 export function createCloud(env=process.env){
  const origin=env.TSO_PUBLIC_ORIGIN||'https://tactical-strike-online-beta.onrender.com',redirectUri=origin+'/api/cloud/callback';
  const oauthConfigured=!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET);
- const pool=env.DATABASE_URL?new pg.Pool({connectionString:env.DATABASE_URL,max:5,connectionTimeoutMillis:5000,statement_timeout:8000}):null;
+ const pool=env.DATABASE_URL?new pg.Pool(databasePoolOptions(env)):null;
  const store=pool?createStore(pool,env.TSO_DB_SCHEMA||''):null;let ready=false,initPending=false;
  if(pool)pool.on('error',()=>{ready=false;});
  async function initialize(){if(!store||initPending||ready)return;initPending=true;try{await store.init();ready=true;console.info('Cloud database ready');}catch(e){const code=typeof e?.code==='string'&&/^[A-Z0-9_]{1,40}$/.test(e.code)?e.code:'UNKNOWN';console.warn('Cloud database unavailable:',code);}finally{initPending=false;}}

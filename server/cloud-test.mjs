@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import {createCloud,createStore,matchRecords,schema} from './cloud.mjs';
+import {createCloud,createStore,matchRecords,schema,databasePoolOptions} from './cloud.mjs';
 const fixture={id:'fixture-match',mode:'tdm',outcome:'win',online:true,kills:5,deaths:2,assists:2};
 test('only authenticated participating humans receive server-created match records',()=>{
  const c={id:'a',account:'google:alice'},guest={id:'b'},bot={id:'c',account:'google:fake'};
@@ -59,4 +59,12 @@ test('private Postgres schema works while OAuth is deliberately disabled',{skip:
   assert.deepEqual(response.result,{enabled:false,databaseReady:true,oauthConfigured:false,authenticated:false,profile:null});
   assert.equal((await request('login')).status,503);assert.equal(await cloud.account({headers:{cookie:'tso_session='+token}}),null);
  }finally{if(cloud)await cloud.close();await pool.query('DROP SCHEMA IF EXISTS '+name+' CASCADE');await pool.end();}
+});
+
+test('custom CA is scoped to PostgreSQL and TLS verification stays enabled',()=>{
+ const url='postgresql://fixture:fixture@sample.test:5432/postgres?sslmode=verify-full';
+ const opts=databasePoolOptions({DATABASE_URL:url,TSO_DB_CA_PEM:'fixture-ca'});
+ assert.equal(new URL(opts.connectionString).searchParams.has('sslmode'),false);
+ assert.deepEqual(opts.ssl,{ca:'fixture-ca',rejectUnauthorized:true});
+ assert.equal(databasePoolOptions({DATABASE_URL:url}).connectionString,url);
 });
