@@ -9,27 +9,21 @@ jobs:
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: runner
-          POSTGRES_PASSWORD: ci-only-fixture
-          POSTGRES_DB: tso_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U runner -d tso_test"
-          --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Start isolated PostgreSQL fixture
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE ROLE tso_ci_runner LOGIN PASSWORD 'ci-only-fixture';"
+          sudo -u postgres createdb --owner=tso_ci_runner tso_test
+          pg_isready -h 127.0.0.1 -p 5432
       - run: npm install --omit=dev
       - name: Local integration test on cloud runner
         env:
-          TEST_DATABASE_URL: postgresql://runner:ci-only-fixture@127.0.0.1:5432/tso_test
+          TEST_DATABASE_URL: postgresql://tso_ci_runner:ci-only-fixture@127.0.0.1:5432/tso_test
         run: npm test
       - name: Isolated candidate - two independent clients
         run: |
